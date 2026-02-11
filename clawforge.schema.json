@@ -1,0 +1,159 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ClawForge Pipeline",
+  "description": "Schema for ClawForge pipeline YAML files",
+  "type": "object",
+  "required": ["name", "version", "steps"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Unique pipeline name",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "version": {
+      "type": "string",
+      "description": "Semantic version",
+      "pattern": "^\\d+\\.\\d+(\\.\\d+)?$"
+    },
+    "description": {
+      "type": "string",
+      "description": "Human-readable description"
+    },
+    "trust": {
+      "type": "object",
+      "properties": {
+        "min_score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5,
+          "description": "Minimum trust score for skill execution"
+        },
+        "sandbox": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable sandbox isolation"
+        },
+        "audit": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable audit logging"
+        },
+        "allowed_actions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Whitelist of allowed actions"
+        }
+      }
+    },
+    "env": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "Environment variables"
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "agent", "action"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$",
+            "description": "Unique step identifier"
+          },
+          "agent": {
+            "type": "string",
+            "enum": ["claude-code", "openclaw", "custom"],
+            "description": "Agent backend"
+          },
+          "action": {
+            "type": "string",
+            "description": "Action to perform"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Action parameters"
+          },
+          "depends_on": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Step IDs this step depends on"
+          },
+          "condition": {
+            "type": "string",
+            "description": "Conditional expression for execution"
+          },
+          "on_fail": {
+            "type": "string",
+            "enum": ["skip", "stop", "retry"],
+            "default": "stop",
+            "description": "Failure strategy"
+          },
+          "retry": {
+            "type": "object",
+            "properties": {
+              "max": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10,
+                "default": 3
+              },
+              "delay": {
+                "type": "string",
+                "pattern": "^\\d+[smh]$",
+                "default": "5s"
+              }
+            }
+          },
+          "timeout": {
+            "type": "string",
+            "pattern": "^\\d+[smh]$",
+            "default": "5m",
+            "description": "Maximum execution time"
+          },
+          "sandbox": {
+            "type": "object",
+            "properties": {
+              "level": {
+                "type": "integer",
+                "enum": [0, 1, 2, 3],
+                "default": 1
+              },
+              "capabilities": {
+                "type": "object",
+                "properties": {
+                  "filesystem": {
+                    "type": "object",
+                    "properties": {
+                      "read": { "type": "array", "items": { "type": "string" } },
+                      "write": { "type": "array", "items": { "type": "string" } },
+                      "deny": { "type": "array", "items": { "type": "string" } }
+                    }
+                  },
+                  "network": {
+                    "type": "object",
+                    "properties": {
+                      "allow": { "type": "array", "items": { "type": "string" } },
+                      "deny": { "type": "array", "items": { "type": "string" } }
+                    }
+                  },
+                  "process": {
+                    "type": "object",
+                    "properties": {
+                      "max_cpu": { "type": "string" },
+                      "max_memory": { "type": "string" },
+                      "max_time": { "type": "string" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

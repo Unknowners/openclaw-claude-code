@@ -1,0 +1,81 @@
+# ClawForge Multi-Model Pipeline
+# Demonstrates fallback between models and cost optimization
+name: smart-documentation
+version: "1.0"
+description: "Generates documentation with intelligent model selection based on cost/quality"
+
+trust:
+  min_score: 0.5
+  sandbox: true
+  audit: true
+
+steps:
+  # Step 1: Quick structure analysis (cheap model)
+  - id: scan
+    agent: claude-code
+    action: analyze-structure
+    params:
+      path: ./src
+      model: claude-haiku-4-5-20251001  # Fast and cheap
+      output: json
+    timeout: 30s
+    on_fail: retry
+    retry:
+      max: 2
+      delay: 3s
+
+  # Step 2: Deep code analysis (powerful model)
+  - id: deep-analyze
+    agent: claude-code
+    action: code-analysis
+    depends_on: [scan]
+    params:
+      path: ./src
+      model: claude-sonnet-4-5-20250929  # Balance of quality and cost
+      context: ${{ steps.scan.output }}
+      analysis:
+        - function-signatures
+        - type-definitions
+        - dependencies
+        - complexity-metrics
+    timeout: 3m
+
+  # Step 3: Generate API documentation (powerful model with fallback)
+  - id: generate-api-docs
+    agent: claude-code
+    action: generate-document
+    depends_on: [deep-analyze]
+    params:
+      template: api-reference
+      model: claude-sonnet-4-5-20250929
+      fallback_model: gpt-4o  # Fallback if Claude rate limited
+      context: ${{ steps.deep-analyze.output }}
+      output: ./docs/api-reference.md
+      style: technical
+    timeout: 5m
+
+  # Step 4: Generate Getting Started guide (creative task)
+  - id: generate-guide
+    agent: claude-code
+    action: generate-document
+    depends_on: [deep-analyze]
+    params:
+      template: getting-started
+      model: claude-sonnet-4-5-20250929
+      context: ${{ steps.deep-analyze.output }}
+      output: ./docs/getting-started.md
+      style: friendly
+      audience: beginners
+    timeout: 5m
+
+  # Step 5: Summary report
+  - id: summary
+    agent: claude-code
+    action: summarize
+    depends_on: [generate-api-docs, generate-guide]
+    params:
+      model: claude-haiku-4-5-20251001  # Again cheap model for simple task
+      inputs:
+        - ${{ steps.generate-api-docs.output }}
+        - ${{ steps.generate-guide.output }}
+      output: ./docs/SUMMARY.md

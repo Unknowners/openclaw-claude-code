@@ -1,0 +1,59 @@
+{
+  "$schema": "https://openclaw.ai/schemas/skill/v1.json",
+  "name": "clawforge",
+  "version": "0.1.0",
+  "description": "Security & Orchestration Extension for OpenClaw. Adds trust scoring, sandbox isolation, YAML pipelines, and audit trail to your existing OpenClaw setup. Extends OpenClaw, never replaces it.",
+  "author": "ClawForge Contributors",
+  "license": "MIT",
+  "repository": "https://github.com/Unknowners/clawforge",
+  "tags": [
+    "orchestration",
+    "security",
+    "pipeline",
+    "claude-code",
+    "mcp",
+    "sandbox",
+    "trust",
+    "audit",
+    "enterprise",
+    "devops"
+  ],
+  "category": "security",
+  "type": "extension",
+  "entry": "dist/cli/index.js",
+  "skills": {
+    "clawforge-run": {
+      "description": "Run a ClawForge pipeline with trust scoring and sandbox",
+      "command": "clawforge run"
+    },
+    "clawforge-validate": {
+      "description": "Validate a pipeline YAML file",
+      "command": "clawforge validate"
+    },
+    "clawforge-audit": {
+      "description": "Query audit logs of agent actions",
+      "command": "clawforge audit"
+    },
+    "clawforge-trust": {
+      "description": "Check trust score of skills and MCP servers",
+      "command": "clawforge trust score"
+    }
+  },
+  "mcp": {
+    "servers": []
+  },
+  "permissions": {
+    "filesystem": {
+      "read": ["./"],
+      "write": ["./output", "./reports"]
+    },
+    "network": {
+      "required": ["api.anthropic.com"],
+      "optional": ["api.github.com", "api.virustotal.com"]
+    }
+  },
+  "engines": {
+    "openclaw": ">=0.5.0",
+    "node": ">=20.0.0"
+  }
+}

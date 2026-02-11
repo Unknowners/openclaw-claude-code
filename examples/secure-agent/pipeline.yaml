@@ -1,0 +1,109 @@
+# ClawForge Secure Agent Pipeline
+# Full cycle of secure code review with audit
+name: secure-code-review
+version: "1.0"
+description: "Enterprise-grade code review with trust scoring and sandbox"
+
+trust:
+  min_score: 0.7
+  sandbox: true
+  audit: true
+  allowed_actions:
+    - analyze-repo
+    - code-review
+    - security-audit
+    - generate-report
+
+env:
+  REPORT_DIR: ./reports
+  SEVERITY_THRESHOLD: medium
+
+steps:
+  - id: trust-check
+    agent: claude-code
+    action: verify-dependencies
+    params:
+      path: ./
+      check: [npm-audit, license-check, known-vulnerabilities]
+    on_fail: stop
+    timeout: 1m
+
+  - id: lint
+    agent: claude-code
+    action: run-linter
+    depends_on: [trust-check]
+    params:
+      path: ./src
+      config: .eslintrc.json
+      fix: false
+    on_fail: skip
+    sandbox:
+      level: 1
+      capabilities:
+        filesystem:
+          read: [./src, ./.eslintrc.json]
+          write: []
+          deny: ["**/.env*"]
+
+  - id: security-scan
+    agent: claude-code
+    action: security-audit
+    depends_on: [trust-check]
+    params:
+      path: ./src
+      severity: ${{ env.SEVERITY_THRESHOLD }}
+      checks: [injection, xss, secrets-in-code, insecure-deps]
+    on_fail: stop
+    sandbox:
+      level: 2
+      capabilities:
+        filesystem:
+          read: [./src, ./package.json, ./package-lock.json]
+          write: []
+          deny: ["~/.ssh/**", "~/.aws/**"]
+        network:
+          allow: []
+          deny: ["*"]
+
+  - id: deep-review
+    agent: claude-code
+    action: code-review
+    depends_on: [lint, security-scan]
+    params:
+      path: ./src
+      context: |
+        Lint results: ${{ steps.lint.output }}
+        Security scan: ${{ steps.security-scan.output }}
+      focus: [architecture, performance, maintainability]
+      model: claude-sonnet-4-5-20250929
+    timeout: 5m
+
+  - id: generate-report
+    agent: claude-code
+    action: generate-report
+    depends_on: [deep-review]
+    params:
+      format: markdown
+      output: ${{ env.REPORT_DIR }}/review-${{ date }}.md
+      sections:
+        - summary
+        - lint-results
+        - security-findings
+        - code-quality
+        - recommendations
+      data:
+        lint: ${{ steps.lint.output }}
+        security: ${{ steps.security-scan.output }}
+        review: ${{ steps.deep-review.output }}
+
+  - id: notify
+    agent: openclaw
+    action: send-message
+    depends_on: [generate-report]
+    params:
+      channel: telegram
+      message: |
+        Code review completed for project.
+        Security: ${{ steps.security-scan.output.status }}
+        Issues found: ${{ steps.deep-review.output.issues_count }}
+        Report: ${{ steps.generate-report.output.path }}
